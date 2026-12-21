@@ -1,0 +1,24 @@
+# data, model weights, outputs: never committed
+data/
+*.pt
+*.onnx
+runs/
+*.mp4
+*.avi
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# notebooks
+.ipynb_checkpoints/
+
+# os / editors
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,29 @@
+# Pinned direct dependencies. Resolved with `uv pip compile --python-version 3.10`
+# so the same pins install on Python 3.10 through 3.13.
+#
+# Linux without a GPU: install the CPU-only torch wheels FIRST, otherwise pip pulls
+# ~3 GB of CUDA libraries:
+#   pip install torch==2.14.1 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+# macOS / Windows: the default PyPI torch wheels are fine, just install this file.
+
+# detection + tracking
+ultralytics==8.4.251
+torch==2.14.1
+torchvision==0.29.2
+supervision==0.34.1
+
+# vision / geometry
+opencv-python==5.1.0.95
+
+# maths, team split, analysis
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+pandas==2.3.3
+matplotlib==3.10.9
+
+# tooling
+pytest==9.2.0
+ruff==0.17.8
+
+# Added on Day 6 (verify the current version and API first): SoccerNet

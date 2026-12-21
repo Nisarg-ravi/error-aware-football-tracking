@@ -1,0 +1,18 @@
+[project]
+name = "error-aware-football-tracking"
+version = "0.1.0"
+description = "Football tracking with a calibration-to-speed error propagation study on SoccerNet."
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, B bugbear, UP pyupgrade, NPY numpy-specific rules
+select = ["E", "W", "F", "I", "B", "UP", "NPY"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
