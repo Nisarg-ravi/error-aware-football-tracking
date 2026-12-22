@@ -11,6 +11,7 @@ ultralytics==8.4.251
 torch==2.14.1
 torchvision==0.29.2
 supervision==0.34.1
+lap==0.5.14  # only for the test that compares our tracker with ultralytics' ByteTrack
 
 # vision / geometry
 opencv-python==5.1.0.95

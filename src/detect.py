@@ -161,7 +161,7 @@ def run_detection(
     classes: tuple[int, ...] = (PERSON, SPORTS_BALL),
     conf: float = 0.25,
     iou: float = 0.7,
-    imgsz: int = 640,
+    imgsz: int = 1280,
     device: str = "cpu",
     max_frames: int | None = None,
     video_out: str | Path | None = None,
@@ -258,7 +258,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--weights", default="yolo11n.pt")
     p.add_argument("--iou", type=float, default=0.7, help="NMS IoU threshold (ignored by yolo26)")
     p.add_argument("--conf", type=float, default=0.25)
-    p.add_argument("--imgsz", type=int, default=640)
+    p.add_argument("--imgsz", type=int, default=1280, help="players ~50 px tall in 1080p")
     p.add_argument("--device", default="cpu")
     p.add_argument("--max-frames", type=int, default=None)
     p.add_argument("--out-dir", default="data/out")

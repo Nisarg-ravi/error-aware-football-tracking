@@ -14,7 +14,7 @@ This one tells you **how wrong that number probably is**, where on the pitch, an
 ![OpenCV](https://img.shields.io/badge/OpenCV-homography-5C3EE8?logo=opencv&logoColor=white)
 ![pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)
 ![ruff](https://img.shields.io/badge/lint-ruff-D7FF64)
-![status](https://img.shields.io/badge/progress-day%201%20of%207-orange)
+![status](https://img.shields.io/badge/progress-day%202%20of%207-orange)
 
 </div>
 
@@ -57,10 +57,36 @@ homography knows where the pitch is (Day 4).
 
 ---
 
+## 🧵 Day 2: who is who
+
+<div align="center">
+<img src="assets/day2_tracking.jpg" width="800" alt="Players with one coloured box and ID number each"/>
+</div>
+
+ByteTrack, written from scratch in NumPy/SciPy and tested to give the **same IDs as ultralytics'
+version**. Same 10 s clip, same detections, one part switched off at a time:
+
+| Tracker | 🆔 IDs used (fewer = less broken) | ⏱️ Median track length |
+|---|---|---|
+| No motion model, weak boxes on | 73 | 1.4 s |
+| Motion model, strong boxes only | 68 | 1.7 s |
+| **Full ByteTrack** | **45** | **5.2 s** |
+
+**Read this carefully:** the clip has no labelled identities, so these numbers show how *broken up*
+the tracks are, not how *correct* they are. Checking by eye found a real ID switch. Two players
+wrestle, the detector sees one box, and ID 8 goes in on the blue player and comes out on the white
+one:
+
+<div align="center">
+<img src="assets/day2_id_switch.jpg" width="800" alt="ID 8 moves from the blue player to the white player during a duel"/>
+</div>
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] **Day 1**: setup + YOLO detection, own IoU / NMS, 17 unit tests
-- [ ] **Day 2**: ByteTrack (stable player IDs)
+- [x] **Day 2**: ByteTrack from scratch (Kalman + two-stage matching), 17 unit tests
 - [ ] **Day 3**: team split (KMeans on shirt colours)
 - [ ] **Day 4**: homography with my own DLT + reprojection error
 - [ ] **Day 5**: speed + Savitzky-Golay smoothing
@@ -70,7 +96,7 @@ homography knows where the pitch is (Day 4).
 | Stage | Module | Status |
 |---|---|---|
 | 🔍 Detection (YOLO + own IoU / NMS) | `src/detect.py` | ✅ |
-| 🧵 Tracking (ByteTrack) | `src/track.py` | 🔜 |
+| 🧵 Tracking (own ByteTrack) | `src/track.py` | ✅ |
 | 👕 Team split | `src/teams.py` | 🔜 |
 | 📐 Homography (DLT) | `src/homography.py` | 🔜 |
 | 🏃 Speed / distance | `src/metrics.py` | 🔜 |
@@ -82,7 +108,7 @@ homography knows where the pitch is (Day 4).
 
 ## 🚀 Quick start
 
-**No GPU? No problem.** Open `notebooks/colab_day1.ipynb` in Google Colab, switch to a T4 GPU and
+**No GPU? No problem.** Open `notebooks/colab_day2.ipynb` in Google Colab, switch to a T4 GPU and
 run the cells top to bottom.
 
 Locally (Python 3.10+):
@@ -93,11 +119,12 @@ pip install -r requirements.txt                     # Linux CPU: see the torch n
 pytest && ruff check .
 
 # drop a 10-30 s wide-camera clip into data/raw/ (gitignored)
-python -m src.detect --source data/raw/clip.mp4 --max-frames 250 --imgsz 1280 --save-video
+python -m src.detect --source data/raw/clip.mp4 --max-frames 250 --conf 0.1
+python -m src.track --detections data/out/clip_detections.csv --source data/raw/clip.mp4 --save-video
 ```
 
-You get `data/out/clip_detections.csv` (frame, box, confidence, class, foot point) and an
-annotated `clip_det.mp4`.
+You get `clip_detections.csv` (frame, box, confidence, class, foot point), `clip_tracks.csv` (the
+same plus `track_id`) and an annotated `clip_tracks.mp4`, all in `data/out/`.
 
 ---
 
@@ -118,6 +145,8 @@ data/       🙈 clips + outputs, gitignored
 
 - 🏐 A COCO-pretrained detector finds the ball in only ~30% of frames on wide shots, so ball
   speed won't be a headline number.
+- 🔀 IDs still switch or restart when players overlap. Every switch is a fake jump in position, so
+  Day 6 breaks speed error down by ID switches.
 - 📏 "Ground truth" will be SoccerNet **annotations**, not GPS or optical tracking.
 - 🎥 Assumes a tactical (wide) camera. Close-ups and replays break the homography.
 
