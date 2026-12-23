@@ -14,7 +14,7 @@ This one tells you **how wrong that number probably is**, where on the pitch, an
 ![OpenCV](https://img.shields.io/badge/OpenCV-homography-5C3EE8?logo=opencv&logoColor=white)
 ![pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)
 ![ruff](https://img.shields.io/badge/lint-ruff-D7FF64)
-![status](https://img.shields.io/badge/progress-day%202%20of%207-orange)
+![status](https://img.shields.io/badge/progress-day%203%20of%207-orange)
 
 </div>
 
@@ -83,11 +83,29 @@ one:
 
 ---
 
+## 👕 Day 3: which team
+
+<div align="center">
+<img src="assets/day3_teams.jpg" width="800" alt="Boxes coloured by team: blue, white, and yellow for referees and keeper"/>
+</div>
+
+Crop the shirt, drop the grass pixels, run **KMeans (k = 2)** on the colour, then smooth each
+player's colour over 25 observations. Anyone far from both team colours is "other" (referee,
+goalkeeper).
+
+- 🎯 **4,952 of 4,957** boxes match labels I gave by eye. That covers 39 tracks on **one** clip with
+  very different shirts (dark blue against white), and I gave one label per track, so expect worse
+  on similar kits.
+- 🔀 It catches the **Day 2 ID switch** by itself: ID 8 turns from blue to white. It cannot see swaps
+  between teammates.
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] **Day 1**: setup + YOLO detection, own IoU / NMS, 17 unit tests
 - [x] **Day 2**: ByteTrack from scratch (Kalman + two-stage matching), 17 unit tests
-- [ ] **Day 3**: team split (KMeans on shirt colours)
+- [x] **Day 3**: team split (KMeans on shirt colours), 10 unit tests
 - [ ] **Day 4**: homography with my own DLT + reprojection error
 - [ ] **Day 5**: speed + Savitzky-Golay smoothing
 - [ ] **Day 6**: SoccerNet evaluation, Monte Carlo, uncertainty overlay, coverage check
@@ -97,7 +115,7 @@ one:
 |---|---|---|
 | 🔍 Detection (YOLO + own IoU / NMS) | `src/detect.py` | ✅ |
 | 🧵 Tracking (own ByteTrack) | `src/track.py` | ✅ |
-| 👕 Team split | `src/teams.py` | 🔜 |
+| 👕 Team split | `src/teams.py` | ✅ |
 | 📐 Homography (DLT) | `src/homography.py` | 🔜 |
 | 🏃 Speed / distance | `src/metrics.py` | 🔜 |
 | 🎲 Uncertainty | `src/uncertainty.py` | 🔜 |
@@ -121,10 +139,11 @@ pytest && ruff check .
 # drop a 10-30 s wide-camera clip into data/raw/ (gitignored)
 python -m src.detect --source data/raw/clip.mp4 --max-frames 250 --conf 0.1
 python -m src.track --detections data/out/clip_detections.csv --source data/raw/clip.mp4 --save-video
+python -m src.teams --tracks data/out/clip_tracks.csv --source data/raw/clip.mp4 --save-video
 ```
 
 You get `clip_detections.csv` (frame, box, confidence, class, foot point), `clip_tracks.csv` (the
-same plus `track_id`) and an annotated `clip_tracks.mp4`, all in `data/out/`.
+same plus `track_id`), `clip_teams.csv` (plus `team`) and annotated videos, all in `data/out/`.
 
 ---
 
@@ -147,6 +166,8 @@ data/       🙈 clips + outputs, gitignored
   speed won't be a headline number.
 - 🔀 IDs still switch or restart when players overlap. Every switch is a fake jump in position, so
   Day 6 breaks speed error down by ID switches.
+- 🧤 Goalkeepers are labelled "other", not assigned to a side. Staff in dark clothes can look like the
+  blue team until the homography removes everyone off the pitch.
 - 📏 "Ground truth" will be SoccerNet **annotations**, not GPS or optical tracking.
 - 🎥 Assumes a tactical (wide) camera. Close-ups and replays break the homography.
 
