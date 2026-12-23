@@ -14,7 +14,7 @@ This one tells you **how wrong that number probably is**, where on the pitch, an
 ![OpenCV](https://img.shields.io/badge/OpenCV-homography-5C3EE8?logo=opencv&logoColor=white)
 ![pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)
 ![ruff](https://img.shields.io/badge/lint-ruff-D7FF64)
-![status](https://img.shields.io/badge/progress-day%203%20of%207-orange)
+![status](https://img.shields.io/badge/progress-day%204%20of%207-orange)
 
 </div>
 
@@ -101,12 +101,40 @@ goalkeeper).
 
 ---
 
+## 📐 Day 4: pixels to metres
+
+<div align="center">
+<img src="assets/day4_homography.jpg" width="800" alt="Pitch model drawn in red over the real lines, with a top-down map of the players"/>
+<br><sub>Red dots: where the homography says the lines are. White: where they really are.</sub>
+</div>
+
+A **DLT written from scratch** (Hartley normalisation + SVD) on 11 clicked points in one frame, then
+a fit to the painted lines in **every** frame, because the camera pans and zooms.
+
+| Check | Result |
+|---|---|
+| Frames calibrated | 250 / 250 |
+| Line error, median frame | **2.5 px / 0.35 m** |
+| Line error, worst frame | 3.5 px / 0.74 m |
+| Start from 10 or 11 clicks: largest change in any player position | 0.05 m |
+| People per frame, before and after the off-pitch filter | 23.4 → 20.9 |
+
+**The clicks alone are not enough.** Leave out the one point near the camera and the near touchline
+lands **24 px** away from where it was clicked. A homography is only trustworthy near the points it
+was fitted to.
+
+**A better score can mean a worse fit.** An earlier version scored 0.9 px, because it silently
+ignored the lines it had missed. The near touchline was about 40 px off. Counting every line made
+the score worse (2.5 px) and the calibration right.
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] **Day 1**: setup + YOLO detection, own IoU / NMS, 17 unit tests
 - [x] **Day 2**: ByteTrack from scratch (Kalman + two-stage matching), 17 unit tests
 - [x] **Day 3**: team split (KMeans on shirt colours), 10 unit tests
-- [ ] **Day 4**: homography with my own DLT + reprojection error
+- [x] **Day 4**: homography with my own DLT + line fitting + reprojection error, 16 unit tests
 - [ ] **Day 5**: speed + Savitzky-Golay smoothing
 - [ ] **Day 6**: SoccerNet evaluation, Monte Carlo, uncertainty overlay, coverage check
 - [ ] **Day 7**: results, plots, demo GIF
@@ -116,7 +144,7 @@ goalkeeper).
 | 🔍 Detection (YOLO + own IoU / NMS) | `src/detect.py` | ✅ |
 | 🧵 Tracking (own ByteTrack) | `src/track.py` | ✅ |
 | 👕 Team split | `src/teams.py` | ✅ |
-| 📐 Homography (DLT) | `src/homography.py` | 🔜 |
+| 📐 Homography (DLT) | `src/homography.py` | ✅ |
 | 🏃 Speed / distance | `src/metrics.py` | 🔜 |
 | 🎲 Uncertainty | `src/uncertainty.py` | 🔜 |
 | 📊 Evaluation | `src/eval.py` | 🔜 |
@@ -126,7 +154,7 @@ goalkeeper).
 
 ## 🚀 Quick start
 
-**No GPU? No problem.** Open `notebooks/colab_day2.ipynb` in Google Colab, switch to a T4 GPU and
+**No GPU? No problem.** Open `notebooks/colab_day4.ipynb` in Google Colab, switch to a T4 GPU and
 run the cells top to bottom.
 
 Locally (Python 3.10+):
@@ -140,10 +168,16 @@ pytest && ruff check .
 python -m src.detect --source data/raw/clip.mp4 --max-frames 250 --conf 0.1
 python -m src.track --detections data/out/clip_detections.csv --source data/raw/clip.mp4 --save-video
 python -m src.teams --tracks data/out/clip_tracks.csv --source data/raw/clip.mp4 --save-video
+python -m src.homography --tracks data/out/clip_teams.csv --source data/raw/clip.mp4 \
+    --keypoints calibration/clip_keypoints.csv --save-video
 ```
 
+The keypoints file belongs to this clip. For another video, click at least 4 (better 8+) named
+points in one frame and list them as `frame,name,u,v`. Names are in `pitch_keypoints()`.
+
 You get `clip_detections.csv` (frame, box, confidence, class, foot point), `clip_tracks.csv` (the
-same plus `track_id`), `clip_teams.csv` (plus `team`) and annotated videos, all in `data/out/`.
+same plus `track_id`), `clip_teams.csv` (plus `team`),
+`clip_pitch.csv` (plus `pitch_x`, `pitch_y` in metres), `clip_homography.csv` and annotated videos, all in `data/out/`.
 
 ---
 
@@ -153,6 +187,7 @@ same plus `track_id`), `clip_teams.csv` (plus `team`) and annotated videos, all 
 src/        🧠 pipeline modules
 tests/      🧪 pytest unit tests
 notebooks/  📓 Colab runner + exploration
+calibration/ 📍 clicked keypoints per clip
 assets/     🖼️ README images
 app/        🌐 optional Streamlit explorer (only once the results exist)
 data/       🙈 clips + outputs, gitignored
@@ -167,8 +202,12 @@ data/       🙈 clips + outputs, gitignored
 - 🔀 IDs still switch or restart when players overlap. Every switch is a fake jump in position, so
   Day 6 breaks speed error down by ID switches.
 - 🧤 Goalkeepers are labelled "other", not assigned to a side. Staff in dark clothes can look like the
-  blue team until the homography removes everyone off the pitch.
+  blue team but they are off the pitch, so Day 4 filters them out.
 - 📏 "Ground truth" will be SoccerNet **annotations**, not GPS or optical tracking.
+- 🔍 A homography cannot model **lens distortion**. The straight touchlines are visibly bent here, and
+  adding one distortion term cuts the leftover error by about a fifth. The rest is not explained yet.
+- 📐 The line error measures agreement with paint, **not** player position error. That needs SoccerNet
+  (Day 6). The pitch is assumed flat and 105 x 68 m.
 - 🎥 Assumes a tactical (wide) camera. Close-ups and replays break the homography.
 
 ---
