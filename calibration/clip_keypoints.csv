@@ -1,0 +1,12 @@
+frame,name,u,v
+0,left_corner_far,263,271
+0,left_box_goal_far,120,324.7
+0,left_box_far,473,331
+0,left_six_far,100,385.5
+0,left_arc_far,346,403.5
+0,left_arc_near,146,517.5
+0,halfway_far,1322,290
+0,circle_far,1330.5,418
+0,centre,1335.5,489
+0,circle_near,1341.5,585.5
+0,halfway_near,1375.5,1102
