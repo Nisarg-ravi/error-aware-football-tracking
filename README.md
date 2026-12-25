@@ -14,7 +14,7 @@ This one tells you **how wrong that number probably is**, where on the pitch, an
 ![OpenCV](https://img.shields.io/badge/OpenCV-homography-5C3EE8?logo=opencv&logoColor=white)
 ![pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)
 ![ruff](https://img.shields.io/badge/lint-ruff-D7FF64)
-![status](https://img.shields.io/badge/progress-day%204%20of%207-orange)
+![status](https://img.shields.io/badge/progress-day%205%20of%207-orange)
 
 </div>
 
@@ -129,13 +129,52 @@ the score worse (2.5 px) and the calibration right.
 
 ---
 
+## 🏃 Day 5: metres to km/h
+
+<div align="center">
+<img src="assets/day5_speeds.jpg" width="800" alt="Players labelled with their ID and speed, two greyed out"/>
+<br><sub>ID: speed in km/h. Grey <code>--</code> means "not measured", never zero. No error bands yet, that is Day 6.</sub>
+</div>
+
+Speed is the slope of a small parabola fitted to 0.6 s of positions (**Savitzky-Golay**). Raw
+frame-to-frame speed is unusable: 5.7% of raw steps are above 43 km/h, faster than any footballer.
+
+<div align="center">
+<img src="assets/day5_speed.png" width="800" alt="Speed over time for two players: raw, displacement and Savitzky-Golay"/>
+</div>
+
+| Speed method | Noise gain (σ_speed / σ_position) |
+|---|---|
+| Frame to frame, √2 / Δt | 35.4 per second |
+| Displacement over 0.6 s (baseline) | 2.53 per second |
+| **Savitzky-Golay over 0.6 s** | **1.49 per second (41% less than the baseline)** |
+
+This is theory for noise that is independent in every frame. **On this clip it is not**: the two
+smoothed methods disagree about 1.8 times more than that theory predicts, so √2·σ/Δt style error
+bars would be too small. Day 6 has to deal with it.
+
+**When no speed is shown:** across a gap in the track, across a team change, across a jump of more
+than 1.5 m in one frame, or above 12 m/s. 83% of the player boxes get a speed.
+
+- 🪤 **A speed limit alone is not enough.** ID 4's box jumps 5 m onto another player. After smoothing
+  that is 39 km/h, under the limit and believable. The jump rule removes it.
+- 🐛 **One fake still gets through.** ID 23 "runs" at 32 km/h, the highest speed in the clip. Really,
+  the player's legs were hidden behind an opponent and the box slid down as they came back into view.
+- 🏁 **Sprints** (over 7 m/s for at least 1 s): none in this clip.
+
+There is no true speed to compare with here, so these are sanity checks, **not** accuracy. The
+blank rules, baseline and sprint definition follow the idea in
+[pitch-replay](https://github.com/Sujar-Henry/pitch-replay) (MIT). The code is our own.
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] **Day 1**: setup + YOLO detection, own IoU / NMS, 17 unit tests
 - [x] **Day 2**: ByteTrack from scratch (Kalman + two-stage matching), 17 unit tests
 - [x] **Day 3**: team split (KMeans on shirt colours), 10 unit tests
 - [x] **Day 4**: homography with my own DLT + line fitting + reprojection error, 16 unit tests
-- [ ] **Day 5**: speed + Savitzky-Golay smoothing
+- [x] **Day 5**: speed, distance and sprints with Savitzky-Golay smoothing, 25 unit tests
 - [ ] **Day 6**: SoccerNet evaluation, Monte Carlo, uncertainty overlay, coverage check
 - [ ] **Day 7**: results, plots, demo GIF
 
@@ -145,7 +184,7 @@ the score worse (2.5 px) and the calibration right.
 | 🧵 Tracking (own ByteTrack) | `src/track.py` | ✅ |
 | 👕 Team split | `src/teams.py` | ✅ |
 | 📐 Homography (DLT) | `src/homography.py` | ✅ |
-| 🏃 Speed / distance | `src/metrics.py` | 🔜 |
+| 🏃 Speed / distance | `src/metrics.py` | ✅ |
 | 🎲 Uncertainty | `src/uncertainty.py` | 🔜 |
 | 📊 Evaluation | `src/eval.py` | 🔜 |
 | 🎨 Overlay | `src/render.py` | 🔜 |
@@ -154,7 +193,7 @@ the score worse (2.5 px) and the calibration right.
 
 ## 🚀 Quick start
 
-**No GPU? No problem.** Open `notebooks/colab_day4.ipynb` in Google Colab, switch to a T4 GPU and
+**No GPU? No problem.** Open `notebooks/colab_day5.ipynb` in Google Colab, switch to a T4 GPU and
 run the cells top to bottom.
 
 Locally (Python 3.10+):
@@ -170,6 +209,7 @@ python -m src.track --detections data/out/clip_detections.csv --source data/raw/
 python -m src.teams --tracks data/out/clip_tracks.csv --source data/raw/clip.mp4 --save-video
 python -m src.homography --tracks data/out/clip_teams.csv --source data/raw/clip.mp4 \
     --keypoints calibration/clip_keypoints.csv --save-video
+python -m src.metrics --pitch data/out/clip_pitch.csv --source data/raw/clip.mp4 --save-video
 ```
 
 The keypoints file belongs to this clip. For another video, click at least 4 (better 8+) named
@@ -177,7 +217,8 @@ points in one frame and list them as `frame,name,u,v`. Names are in `pitch_keypo
 
 You get `clip_detections.csv` (frame, box, confidence, class, foot point), `clip_tracks.csv` (the
 same plus `track_id`), `clip_teams.csv` (plus `team`),
-`clip_pitch.csv` (plus `pitch_x`, `pitch_y` in metres), `clip_homography.csv` and annotated videos, all in `data/out/`.
+`clip_pitch.csv` (plus `pitch_x`, `pitch_y` in metres), `clip_homography.csv`, `clip_speeds.csv` (speeds in m/s),
+`clip_summary.csv` (one row per person), `clip_sprints.csv` and annotated videos, all in `data/out/`.
 
 ---
 
@@ -203,6 +244,8 @@ data/       🙈 clips + outputs, gitignored
   Day 6 breaks speed error down by ID switches.
 - 🧤 Goalkeepers are labelled "other", not assigned to a side. Staff in dark clothes can look like the
   blue team but they are off the pitch, so Day 4 filters them out.
+- 🏃 Speeds have not been checked against a reference yet, and a half-hidden player can still produce a
+  fake burst. Top speed suffers most, because a maximum picks out the worst error.
 - 📏 "Ground truth" will be SoccerNet **annotations**, not GPS or optical tracking.
 - 🔍 A homography cannot model **lens distortion**. The straight touchlines are visibly bent here, and
   adding one distortion term cuts the leftover error by about a fifth. The rest is not explained yet.
