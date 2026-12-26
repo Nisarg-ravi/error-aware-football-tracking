@@ -5,6 +5,7 @@ data/
 runs/
 *.mp4
 *.avi
+!public/demo.mp4
 
 # python
 __pycache__/
