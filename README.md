@@ -168,6 +168,76 @@ blank rules, baseline and sprint definition follow the idea in
 
 ---
 
+## 🎲 Day 6: how wrong is the speed, and why?
+
+**Full pipeline against SoccerNet: mean error 2.1 km/h** (95% interval 1.9 to 2.3, RMSE 3.0) for
+players moving faster than 7 km/h, on 12 clips picked evenly from the validation and test sets.
+It gives a speed for 58% of the reference rows. In one of the 12 clips the calibration got lost and
+it gave none.
+
+<div align="center">
+<img src="assets/day6_soccernet.png" width="900" alt="Speed error over the pitch, and error against distance outside the visible pitch lines"/>
+</div>
+
+| Compared with the SoccerNet reference | Clips | Speed MAE | with equal smoothing | Reference rows found |
+|---|---|---|---|---|
+| Labelled boxes, homography from labelled lines, each frame alone | 106 | 2.7 km/h | 2.2 km/h | 65% |
+| Labelled boxes, our calibration from the pictures | 12 | 1.9 km/h | 1.5 km/h | 82% |
+| **Everything ours** | 12 | **2.1 km/h** | 1.9 km/h | 58% |
+
+- 📍 **Distance from the camera is not what matters most.** Far, middle and near thirds are almost the
+  same (2.1, 1.9, 2.3 km/h). What hurts is standing *outside the area covered by visible pitch lines*,
+  where the homography has to extrapolate: 2.3 km/h inside, 4.1 km/h more than 150 px outside
+  (labelled lines, 106 clips). That fits the map: midfield, with few
+  straight lines, is the worst part.
+- 🔀 **ID switches** or lost boxes within the 0.6 s window: 2.5 km/h, against 2.0 without.
+- 🚨 **The line-fit score works as a warning.** Over 5 px, the mean error is 4.9 km/h (only 310 rows, 5 clips).
+- 🕵️ **The reference has hidden smoothing.** SoccerNet's positions went through a Gaussian of
+  6 frames. The labels do not mention it. I found it by fitting it from their raw positions.
+  "Equal smoothing" gives ours the same treatment, so it leaves out that difference.
+
+### Calibration noise to speed noise
+
+A speed is a weighted sum of positions, `v = Σ wᵢ pᵢ`. If the pixel noise has size σ and correlation ρ
+from one frame to the next, and `Jᵢ` is d(position)/d(pixel), then
+
+```
+Cov(v) = σ² Σᵢⱼ wᵢ wⱼ ρ^|i-j| Jᵢ Jⱼᵀ
+```
+
+<div align="center">
+<img src="assets/day6_noise_map.png" width="900" alt="Position and speed error over the pitch from 2 px of calibration noise"/>
+</div>
+
+With 2 px of noise on the 11 clicked points of my clip (median over the visible pitch):
+
+| Calibration noise | Position error | Speed error, Monte Carlo | Speed error, formula |
+|---|---|---|---|
+| New in every frame (ρ = 0) | 0.16 m | 0.63 km/h | 0.63 km/h |
+| Drifting (ρ = 0.9) | 0.16 m | 1.00 km/h | 1.01 km/h |
+| One fixed mistake (ρ = 1) | 0.16 m | **0.12 km/h** | 0.12 km/h |
+
+The same position error gives up to 8 times more or less speed error. A fixed mistake moves both ends of a
+run together and nearly cancels. Slow drift is the worst case. Placement of the clicks matters more than
+their number: 6 points around one penalty box give almost 7 times the position error of 6 spread out.
+
+### Real runs with noise I choose
+
+[Metrica's open data](https://github.com/metrica-sports/sample-data) has real player paths. I film
+them with a virtual copy of my camera, add known pixel noise, and run the normal speed code.
+
+<div align="center">
+<img src="assets/day6_metrica.png" width="900" alt="Coverage of two kinds of error band, and speed error against smoothing window"/>
+</div>
+
+- With noise as correlated as in my clip, the textbook ±1σ band (independent frames) holds **58%** of the
+  errors. The formula above holds **68%**, as a Gaussian band should.
+- That test hands the band the true σ and ρ. On real video both must be estimated, so it shows that the
+  maths is right, **not** yet that bands on the video are.
+- A 1.0 to 1.6 s window beats my 0.6 s here (RMSE 0.9 to 1.0 against 1.4 km/h), at the price of flatter bursts.
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] **Day 1**: setup + YOLO detection, own IoU / NMS, 17 unit tests
@@ -175,7 +245,8 @@ blank rules, baseline and sprint definition follow the idea in
 - [x] **Day 3**: team split (KMeans on shirt colours), 10 unit tests
 - [x] **Day 4**: homography with my own DLT + line fitting + reprojection error, 16 unit tests
 - [x] **Day 5**: speed, distance and sprints with Savitzky-Golay smoothing, 25 unit tests
-- [ ] **Day 6**: SoccerNet evaluation, Monte Carlo, uncertainty overlay, coverage check
+- [x] **Day 6, part 1**: SoccerNet evaluation, Monte Carlo, Metrica check, 21 unit tests
+- [ ] **Day 6, part 2**: uncertainty overlay, coverage check on real errors
 - [ ] **Day 7**: results, plots, demo GIF
 
 | Stage | Module | Status |
@@ -185,15 +256,15 @@ blank rules, baseline and sprint definition follow the idea in
 | 👕 Team split | `src/teams.py` | ✅ |
 | 📐 Homography (DLT) | `src/homography.py` | ✅ |
 | 🏃 Speed / distance | `src/metrics.py` | ✅ |
-| 🎲 Uncertainty | `src/uncertainty.py` | 🔜 |
-| 📊 Evaluation | `src/eval.py` | 🔜 |
+| 🎲 Uncertainty | `src/uncertainty.py`, `src/metrica.py` | ✅ |
+| 📊 Evaluation | `src/soccernet.py`, `src/eval.py`, `src/plots.py` | ✅ |
 | 🎨 Overlay | `src/render.py` | 🔜 |
 
 ---
 
 ## 🚀 Quick start
 
-**No GPU? No problem.** Open `notebooks/colab_day5.ipynb` in Google Colab, switch to a T4 GPU and
+**No GPU? No problem.** Open `notebooks/colab_day6.ipynb` in Google Colab, switch to a T4 GPU and
 run the cells top to bottom.
 
 Locally (Python 3.10+):
@@ -210,6 +281,15 @@ python -m src.teams --tracks data/out/clip_tracks.csv --source data/raw/clip.mp4
 python -m src.homography --tracks data/out/clip_teams.csv --source data/raw/clip.mp4 \
     --keypoints calibration/clip_keypoints.csv --save-video
 python -m src.metrics --pitch data/out/clip_pitch.csv --source data/raw/clip.mp4 --save-video
+```
+
+Day 6 (the notebook also fetches the Metrica files and a SoccerNet clip):
+
+```bash
+python -m src.uncertainty --keypoints calibration/clip_keypoints.csv
+python -m src.metrica --data data/raw/metrica --keypoints calibration/clip_keypoints.csv
+python -m src.soccernet --clips data/raw/gsr/SNGS-030 --tracks data/out/img1_teams.csv
+python -m src.eval --pairs data/out/*_pairs.csv.gz && python -m src.plots
 ```
 
 The keypoints file belongs to this clip. For another video, click at least 4 (better 8+) named
@@ -240,17 +320,21 @@ data/       🙈 clips + outputs, gitignored
 
 - 🏐 A COCO-pretrained detector finds the ball in only ~30% of frames on wide shots, so ball
   speed won't be a headline number.
-- 🔀 IDs still switch or restart when players overlap. Every switch is a fake jump in position, so
-  Day 6 breaks speed error down by ID switches.
+- 🔀 IDs still switch or restart when players overlap, and every switch is a fake jump in position.
 - 🧤 Goalkeepers are labelled "other", not assigned to a side. Staff in dark clothes can look like the
   blue team but they are off the pitch, so Day 4 filters them out.
-- 🏃 Speeds have not been checked against a reference yet, and a half-hidden player can still produce a
-  fake burst. Top speed suffers most, because a maximum picks out the worst error.
-- 📏 "Ground truth" will be SoccerNet **annotations**, not GPS or optical tracking.
+- 🏃 A half-hidden player can still produce a fake burst. Top speed suffers most, because a maximum
+  picks out the worst error.
+- 🧭 On SoccerNet our calibration starts from the labelled lines of one frame, in place of clicks. It
+  can lose the pitch when the camera moves to a view with few lines, and it does not recover by itself.
+- 📉 The mean error covers only the speeds that were shown. Hard moments are blank more often, so the
+  58% belongs next to the 2.1 km/h.
+- 📏 The reference is SoccerNet **annotations**, not GPS or optical tracking. It also uses the bottom of
+  the box as the feet, so an error in that idea does not show up here.
 - 🔍 A homography cannot model **lens distortion**. The straight touchlines are visibly bent here, and
   adding one distortion term cuts the leftover error by about a fifth. The rest is not explained yet.
-- 📐 The line error measures agreement with paint, **not** player position error. That needs SoccerNet
-  (Day 6). The pitch is assumed flat and 105 x 68 m.
+- 📐 The line error measures agreement with paint, **not** player position error. That needs a reference
+  (see Day 6). The pitch is assumed flat and 105 x 68 m.
 - 🎥 Assumes a tactical (wide) camera. Close-ups and replays break the homography.
 
 ---
