@@ -132,18 +132,71 @@ def soccernet_figure(errors: pd.DataFrame, squares: pd.DataFrame, path: Path) ->
     plt.close(fig)
 
 
+def band_figure(curve: pd.DataFrame, table: pd.DataFrame, path: Path) -> None:
+    """Predicted sigma against observed error, and coverage per clip."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(13, 4.8), layout="constrained")
+    names = {
+        "sigma": (BLUE, "o-", "fitted band, on unseen clips"),
+        "sigma_pixel": (ORANGE, "s-", "pixel noise only (1.5 px)"),
+    }
+    for band, (colour, style, text) in names.items():
+        g = curve[curve["band"] == band]
+        a.plot(g["predicted"], g["observed"], style, color=colour, lw=2, label=text)
+    top = curve[["predicted", "observed"]].to_numpy().max() * 1.08
+    a.plot([0, top], [0, top], "--", color="black", lw=1.2, label="ideal")
+    a.set(
+        xlim=(0, top),
+        ylim=(0, top),
+        aspect="equal",
+        xlabel="predicted sigma (km/h)",
+        ylabel="observed error, 68% quantile (km/h)",
+        title="Does a wider band mean a larger error?",
+    )
+    a.legend(frameon=False, loc="lower right", fontsize=9)
+    clips = table[table["split"] == "clip"].sort_values("sigma_in_1")
+    y = np.arange(len(clips))
+    for column, (colour, style, text) in zip(
+        ("sigma_in_1", "sigma_pixel_in_1"), names.values(), strict=True
+    ):
+        b.plot(clips[column] * 100, y, style[0], color=colour, ms=7, label=text)
+    b.axvline(68.3, color="black", ls="--", lw=1.2)
+    b.text(68.3, len(clips) - 0.4, "ideal 68%", ha="center", va="bottom", fontsize=9)
+    b.set(
+        yticks=y,
+        yticklabels=clips["value"],
+        xlim=(0, 100),
+        ylim=(-0.6, len(clips) + 0.2),
+        xlabel="errors inside +-1 sigma (%)",
+        title="Coverage in each SoccerNet clip",
+    )
+    b.legend(frameon=False, loc="lower left", fontsize=9)
+    for ax in (a, b):
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(alpha=0.25)
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Draw the Day 6 figures.")
     p.add_argument("--out-dir", default="data/out", help="folder with the CSVs")
     p.add_argument("--assets", default="assets")
     args = p.parse_args(argv)
     out, assets = Path(args.out_dir), Path(args.assets)
-    noise_map(pd.read_csv(out / "calibration_noise_map.csv"), assets / "day6_noise_map.png")
-    metrica_figure(
-        pd.read_csv(out / "metrica_errors.csv"),
-        pd.read_csv(out / "metrica_windows.csv"),
-        assets / "day6_metrica.png",
-    )
+    if (out / "calibration_noise_map.csv").exists():
+        noise_map(pd.read_csv(out / "calibration_noise_map.csv"), assets / "day6_noise_map.png")
+    if (out / "metrica_errors.csv").exists():
+        metrica_figure(
+            pd.read_csv(out / "metrica_errors.csv"),
+            pd.read_csv(out / "metrica_windows.csv"),
+            assets / "day6_metrica.png",
+        )
+    if (out / "band_coverage.csv").exists():
+        band_figure(
+            pd.read_csv(out / "band_calibration.csv"),
+            pd.read_csv(out / "band_coverage.csv"),
+            assets / "day6_bands.png",
+        )
     if (out / "soccernet_map.csv").exists():
         squares = pd.read_csv(out / "soccernet_map.csv")
         if len(squares):  # empty with fewer than 3 clips
