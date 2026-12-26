@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Error-Aware Football Tracking</title>
+<meta name="description" content="Player speeds from broadcast video, with a measured error on every number.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script defer src="plotly.min.js"></script>
+<script defer src="data.js"></script>
+<script defer src="page.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>He ran at 17&nbsp;km/h. <span>±&nbsp;3.</span></h1>
+    <p class="lead">Error-Aware Football Tracking measures how fast players run, using only ordinary match video. It then
+      puts an error on every speed, and checks that error against reference data.</p>
+    <p><a href="https://github.com/Nisarg-ravi/error-aware-football-tracking">Code and full write-up on
+      GitHub</a></p>
+    <div class="axis" role="img" aria-label="Speed axis from 0 to 30 km/h. The value is 17, the band goes from 14 to 20.">
+      <div class="band"></div><div class="value"></div>
+      <span style="left:0">0</span><span style="left:33.33%">10</span><span style="left:66.67%">20</span>
+      <span style="left:100%">30 km/h</span>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="wrap" id="about">
+  <h2>What this project is about</h2>
+  <div class="about">
+      <p>Many projects can track players in a video and print a speed next to each one. Few say how wrong that speed is.
+        A camera sees pixels, not metres. To get a speed, every pixel has to be converted to a place on the pitch, and
+        a small mistake there can turn into several km/h.</p>
+      <p>So the main question here is: <b>if the conversion from video to pitch is slightly wrong, how wrong is the speed,
+        where on the pitch, and why?</b></p>
+  </div>
+</section>
+
+<section class="pitch" id="steps">
+<div class="wrap">
+  <h2>From video to results, step by step</h2>
+  <p>Steps 1 to 5 were built on one 10-second Bundesliga clip. Steps 6 to 8 measure how good the speeds are.</p>
+  <ol class="steps">
+    <li class="half">
+      <div class="text">
+      <h3>Find the players</h3>
+      <p>YOLO11 looks at every frame and draws a box around each person. Players are only about 50 px tall in
+        the video, so the input size matters a lot.</p>
+      <p class="found">Going from 640 to 1280 px raised the people found per frame from 12.7 to 27.6, and low-confidence boxes fell from 47% to 14%.</p>
+      </div>
+      <img src="steps/1-detect.jpg" width="1280" height="720" alt="Match frame with a box around every player">
+    </li>
+    <li class="half flip">
+      <div class="text">
+      <h3>Follow each player</h3>
+      <p>ByteTrack, written from scratch, predicts where each player goes next and links the boxes over time.
+        It gives the same IDs as the version in ultralytics.</p>
+      <p class="found">The 10-second clip needs 45 IDs. Without the motion model it needs 73. IDs can still
+        switch when two players overlap.</p>
+      </div>
+      <img src="steps/2-track.jpg" width="1280" height="720" alt="The same players with an ID and a short trail each">
+    </li>
+    <li class="wide">
+      <div class="text">
+      <h3>Split the teams</h3>
+      <p>KMeans groups the shirt colours into two teams. Anyone far from both colours, such as a referee, is
+        “other”.</p>
+      <p class="found">4,952 of 4,957 boxes match labels given by eye. This is one clip with very different
+        shirts, so similar kits would do worse.</p>
+      </div>
+      <img src="steps/3-teams.jpg" width="1400" height="554" alt="Players boxed in their team colour">
+    </li>
+    <li class="large">
+      <div class="text">
+      <h3>Turn pixels into metres</h3>
+      <p>A homography maps the picture to the pitch. It starts from 11 clicked points and is then fitted to
+        the painted lines in every frame, because the camera moves.</p>
+      <p class="found">All 250 frames were calibrated. The lines are off by 2.5 px, or 0.35 m, in the median frame.</p>
+      </div>
+      <img src="steps/4-calibrate.jpg" width="1400" height="627" alt="Pitch lines drawn over the painted lines, next to the pitch from above">
+    </li>
+    <li class="wide">
+      <div class="text">
+      <h3>Turn metres into speed</h3>
+      <p>Speed is the slope of a smooth curve through 0.6 s of positions (Savitzky-Golay). Where tracking
+        breaks or a box jumps, no speed is shown.</p>
+      <p class="found">Frame-to-frame speed was unusable: 5.7% of steps were above 43 km/h. With smoothing and
+        these rules, 83% of the player boxes get a speed.</p>
+      </div>
+      <img src="steps/5-speed.jpg" width="1200" height="448" alt="Players with their ID and speed in km/h">
+    </li>
+    <li class="half">
+      <div class="text">
+      <h3>Compare with a reference</h3>
+      <p>The same pipeline ran on 12 SoccerNet clips, where the player positions are labelled. The speeds from
+        both were compared, player by player.</p>
+      <p class="found">The mean error is 2.1 km/h above 7 km/h. It grows outside the visible pitch lines and
+        when the line fit is poor.</p>
+      </div>
+      <p class="big">2.1 <small>km/h</small></p>
+    </li>
+    <li class="half">
+      <div class="text">
+      <h3>Trace the error back</h3>
+      <p>A formula (the delta method) follows a calibration mistake all the way to the speed. A Monte Carlo
+        simulation checks the formula with random noise.</p>
+      <p class="found">Both agree. The same 16 cm position error gives 1.0 km/h if it drifts, but only 0.12
+        km/h if it stays fixed.</p>
+      </div>
+      <dl class="bars">
+        <dt>Drifting <b>1.0 km/h</b></dt><dd style="width:100%"></dd>
+        <dt>One fixed mistake <b>0.12 km/h</b></dt><dd style="width:12%"></dd>
+      </dl>
+    </li>
+    <li class="half">
+      <div class="text">
+      <h3>Put a ± on every speed</h3>
+      <p>Pixel noise alone was too optimistic. Four more error sources were added, and their sizes were fitted
+        on some clips and tested on the others.</p>
+      <p class="found">The share of errors inside the ± went from 42% to 68%, which is what a ±1σ band should hold.</p>
+      </div>
+      <div class="scale" role="img" aria-label="Errors inside the band: 42% with pixel noise only, 68% with the fitted band">
+        <span style="left:42%"><b>42%</b>pixel noise only</span><span class="now" style="left:68%"><b>68%</b>fitted band</span>
+      </div>
+    </li>
+  </ol>
+</div>
+</section>
+
+<div class="wrap"><h2 class="after">Main results</h2></div>
+<section class="wrap results" aria-label="Main results">
+  <div><strong>2.1 km/h</strong><p>mean speed error on 12 SoccerNet clips, for players above 7 km/h
+    (95% interval 1.9 to 2.3, RMSE 3.0)</p></div>
+  <div><strong>58%</strong><p>of the reference speeds got a measurement. The rest are blank, and one of the
+    12 clips lost its calibration and gave none</p></div>
+  <div><strong>68%</strong><p>of errors fall inside the ± shown, called the ±1σ band (65 to 71, ideal 68), on clips it was not fitted on.
+    ±2σ holds 90%, not the ideal 95%</p></div>
+</section>
+<div class="wrap"><p class="note">The reference speeds come from SoccerNet's annotations, not GPS. The 2.1 km/h covers
+  only the speeds that were shown, and hard moments are blank more often.</p></div>
+
+<section class="dark" id="clip">
+<div class="wrap">
+  <h2>The clip, with an error on every speed</h2>
+  <p>Grey means the number should not be trusted: its band is wider than 3 km/h, or the pitch lines fit badly.
+    This clip has no reference speeds, so its bands are carried over from SoccerNet and not checked here.</p>
+  <video id="video" src="demo.mp4" poster="poster.jpg" controls muted playsinline preload="metadata"
+    aria-label="Match clip with a speed and error band on every player, next to the pitch from above"></video>
+  <label class="slider">Time <input id="time" type="range" min="0" max="249" value="100">
+    <output id="time-out">4.0 s</output></label>
+</div>
+</section>
+
+<section class="wrap" aria-label="Players in the clip">
+  <p>The pitch below follows the video. Hover over a player for the speed, or click one to see the whole run.</p>
+  <div class="pair">
+    <figure><div class="chart" id="clip-pitch"></div>
+      <figcaption>Pitch from above. Blue and white are the teams, yellow is everyone else, grey is not
+        trusted or not measured.</figcaption></figure>
+    <figure><div class="controls"><label>Player <select id="player"></select></label></div>
+      <div class="chart" id="clip-player"></div>
+      <figcaption>Try ID 23. Around 2 seconds it “runs” at a fake 32 km/h, because hidden legs come back into view.
+        The number is grey, but its band is still far too narrow.</figcaption></figure>
+  </div>
+</section>
+
+<section class="wrap" id="where">
+  <h2>Where on the pitch is the speed wrong?</h2>
+  <p>I expected the far side to be worst. It is not. What hurts more is standing outside the area covered by visible
+    pitch lines, because there the pixel-to-metre mapping has to extrapolate. With the full pipeline the error goes from
+    2.0 to 2.6 km/h. With SoccerNet's labelled lines it goes from 2.3 to 4.1 km/h.</p>
+  <div class="controls" role="group" aria-label="Which comparison" id="map-choice">
+    <button aria-pressed="true" data-trace="0">Full pipeline, 12 clips</button>
+    <button aria-pressed="false" data-trace="1">Labelled lines, 106 clips</button>
+  </div>
+  <figure><div class="chart" id="error-map"></div>
+    <figcaption>Mean speed error in squares of 7.5 m, players above 7 km/h. The far touchline is at the top. White
+      squares have too little data. The two views use different clips, so they do not rank the methods. Many
+      full-pipeline squares rest on 3 to 5 clips, so read the pattern and not single squares.</figcaption></figure>
+  <h3>What the error depends on</h3>
+  <figure><div class="chart" id="conditions"></div>
+    <figcaption>A line fit over 5 px is a warning sign. In the full pipeline that group is small: 310 speeds from
+      5 clips.</figcaption>{{table:errors}}</figure>
+</section>
+
+<section class="wrap" id="noise">
+  <h2>How calibration noise becomes speed error</h2>
+  <p>Move the slider to add noise to the clicked pitch points of the clip above. Then change how that noise behaves
+    over time. The same position error can give 8 times more or less speed error, because a mistake that stays the same
+    moves both ends of a run together and cancels out.</p>
+  <div class="controls">
+    <div role="group" aria-label="How the noise behaves" id="rho-choice">
+      <button aria-pressed="false" data-rho="0">New in every frame</button>
+      <button aria-pressed="true" data-rho="0.9">Drifting</button>
+      <button aria-pressed="false" data-rho="1">One fixed mistake</button>
+    </div>
+    <label class="slider">Noise <input id="sigma" type="range" min="0" max="4" step="0.25" value="2">
+      <output id="sigma-out">2 px</output></label>
+  </div>
+  <p id="noise-text" aria-live="polite"></p>
+  <div class="pair">
+    <figure><div class="chart" id="noise-map"></div>
+      <figcaption>Speed error by the formula. White is outside the picture.</figcaption></figure>
+    <figure><div class="chart" id="noise-lines"></div>
+      <figcaption>Lines are the formula, dots are the Monte Carlo simulation. The simulation was run at 2 px only. The
+        formula is first order, so its lines are straight by design.</figcaption></figure>
+  </div>
+  {{table:noise}}
+</section>
+
+<section class="wrap" id="choices">
+  <h2>Two choices that change the error</h2>
+  <div class="pair">
+    <figure><h3>Smoothing window</h3><div class="chart" id="windows"></div>
+      <figcaption>Real player paths from Metrica, filmed by a virtual camera with noise I chose. Here 1.0 to 1.6 s
+        beats the 0.6 s used in the project. That is not tested on SoccerNet.</figcaption>{{table:windows}}</figure>
+    <figure><h3>Which pitch points are clicked</h3><div class="chart" id="keypoints"></div>
+      <figcaption>2 px of noise. Where the points are matters more than how many there are. These are medians
+        of the whole visible pitch.</figcaption>{{table:keypoints}}</figure>
+  </div>
+</section>
+
+<section class="wrap" id="trust">
+  <h2>Can you trust the ±?</h2>
+  <p>A ±1σ band should hold about 68% of the errors. A band from pixel noise alone holds only 42% on real video. The
+    fitted band adds four more error sources and holds 68% on clips it was not fitted on, and it does so for slow and
+    fast players. One width for everybody also gets 68% overall, but fails for fast runs.</p>
+  <div class="pair">
+    <figure><div class="chart" id="calibration"></div>
+      <figcaption>On the dashed line, the predicted band matches the observed error. 87,776 speeds from 11
+        clips.</figcaption></figure>
+    <figure><div class="chart" id="coverage"></div>
+      <figcaption>Share of errors inside ±1σ. The dashed line is the ideal 68%.</figcaption></figure>
+  </div>
+  <p class="note">The five error sources were chosen after looking at all the clips. Only their sizes were fitted without
+    the clip being tested, so new footage could do somewhat worse.</p>
+  {{table:coverage}}
+</section>
+
+<section class="wrap" id="limits">
+  <h2>Limitations</h2>
+  <ul>
+    <li><b>Reference.</b> SoccerNet positions are annotations. They also use the bottom of the box as the feet, so an
+      error in that idea does not show up in the 2.1 km/h.</li>
+    <li><b>Start of the calibration.</b> The demo clip starts from clicked points and SoccerNet from the labelled lines of
+      one frame. A fully automatic start is not tested.</li>
+    <li><b>Lost calibration.</b> With a line fit over 5 px and a shown speed above 7 km/h, the ±1σ band holds only 11%
+      of the errors. Those numbers are always grey.</li>
+    <li><b>Not grey does not mean correct.</b> Only a third of the errors above 5 km/h have a wide band.</li>
+    <li><b>Camera.</b> A wide tactical camera is assumed. Cuts, close-ups and replays break the calibration, and it does
+      not recover by itself.</li>
+    <li><b>Overlapping players.</b> IDs can switch, and a half-hidden player can produce a fake burst. Top speeds suffer
+      most.</li>
+    <li><b>The ball.</b> It is found in only about 30% of frames and leaves the ground, where this method gives a wrong
+      position. No ball speed is reported.</li>
+    <li><b>Geometry.</b> Lens distortion is not modelled, and the pitch is assumed flat and 105 x 68 m.</li>
+  </ul>
+</section>
+</main>
+
+<footer><div class="wrap"><p>Reference data: <a href="https://huggingface.co/datasets/SoccerNet/SN-GSR-2025">SoccerNet Game
+  State Reconstruction</a>. Player paths: <a href="https://github.com/metrica-sports/sample-data">Metrica Sports sample
+  data</a>. Demo clip: DFL Bundesliga data, via Roboflow's <a href="https://github.com/roboflow/sports">sports</a>
+  repo.</p></div></footer>
+</body>
+</html>
