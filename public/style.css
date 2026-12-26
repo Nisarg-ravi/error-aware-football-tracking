@@ -21,8 +21,7 @@ body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.55 system-ui
 p { max-width: 70ch; margin: 0 0 16px; }
 a { color: var(--link); }
 h1, h2, h3, .results strong { font-family: "Barlow Condensed", system-ui, sans-serif; font-weight: 600; line-height: 1.05; text-wrap: balance; }
-h1 { font-size: clamp(3.4rem, 12vw, 8.5rem); margin: 0 0 20px; }
-h1 span { color: #ffd84a; white-space: nowrap; }
+h1 { font-size: clamp(3.2rem, 9.5vw, 7rem); margin: 0 0 20px; }
 h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); margin: 0 0 14px; }
 h3 { font-size: 1.45rem; margin: 28px 0 8px; }
 
@@ -40,9 +39,14 @@ section.wrap { padding-top: 52px; }
 .after { margin-top: 44px; }
 
 /* The speed axis under the title: 17 km/h with its band from 14 to 20, on a scale from 0 to 30. */
-.axis { position: relative; height: 74px; margin: 52px 34px 0 0; border-bottom: 2px solid #eef3ef;
+.example { margin: 44px 0 14px; max-width: none; }
+.example b { color: #ffd84a; }
+.axis { position: relative; height: 112px; margin: 0 34px 0 0; border-bottom: 2px solid #eef3ef;
   background: repeating-linear-gradient(90deg, #eef3ef 0 1px, transparent 1px 3.3333%) bottom / 100% 9px no-repeat; }
 .axis .band { position: absolute; left: 46.67%; width: 20%; top: 0; bottom: 0; background: rgba(255, 216, 74, .28); border: solid #ffd84a; border-width: 0 2px; }
+.axis .ball { position: absolute; left: 0; bottom: 0; width: 92px; height: 92px; }
+.axis .band { transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.axis.closed .band { transform: scaleX(0); }
 .axis .value { position: absolute; left: 56.67%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #ffd84a; }
 .axis span { position: absolute; top: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .axis span:first-of-type { transform: none; }
@@ -52,12 +56,16 @@ section.wrap { padding-top: 52px; }
 
 /* The eight steps: one touchline with a numbered spot for each step. */
 .pitch { background: var(--grass); color: #fff; padding: 64px 0 80px; margin-top: 60px; }
-.steps { list-style: none; counter-reset: step; margin: 44px 0 0; padding: 0; position: relative; }
-.steps::before { content: ""; position: absolute; left: 27px; top: 28px; bottom: 0; width: 2px; background: #fff; }
-.steps li { counter-increment: step; position: relative; max-width: none; margin: 0 0 84px; padding-left: 96px; display: grid; gap: 28px 44px; align-items: center; }
+.path { --spot: 56px; --gutter: 96px; position: relative; margin-top: 44px; }
+.path .done { position: absolute; left: calc(var(--spot) / 2 - 2px); width: 4px; background: #fff; transform-origin: top; }
+.path .ball { position: absolute; left: calc(var(--spot) / 2 - 23px); top: 0; width: 46px; height: 46px; pointer-events: none; }
+.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; position: relative; }
+.steps::before { content: ""; position: absolute; left: calc(var(--spot) / 2 - 1px); top: 28px; bottom: 0; width: 2px; background: rgba(255, 255, 255, .45); }
+.steps li { counter-increment: step; position: relative; max-width: none; margin: 0 0 84px; padding-left: var(--gutter); display: grid; gap: 28px 44px; align-items: center; }
 .steps li:last-child { margin-bottom: 0; }
-.steps li:last-child::after { content: ""; position: absolute; left: 0; top: 56px; bottom: 0; width: 56px; background: var(--grass); }
-.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 56px; height: 56px; border: 2px solid #fff; border-radius: 50%; background: var(--grass); display: grid; place-items: center; font: 600 1.8rem/1 "Barlow Condensed", system-ui, sans-serif; }
+.steps li:last-child::after { content: ""; position: absolute; left: 0; top: var(--spot); bottom: 0; width: var(--spot); background: var(--grass); }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: var(--spot); height: var(--spot); border: 2px solid #fff; transition: background-color .3s, color .3s; border-radius: 50%; background: var(--grass); display: grid; place-items: center; font: 600 1.8rem/1 "Barlow Condensed", system-ui, sans-serif; }
+.steps li.reached::before { background: #fff; color: var(--grass); }
 .steps h3 { font-size: clamp(1.9rem, 3.4vw, 2.5rem); margin: 6px 0 10px; }
 .steps p { margin: 0; }
 .steps .found { font: 600 1.42rem/1.28 "Barlow Condensed", system-ui, sans-serif; margin-top: 18px; padding-top: 16px; border-top: 2px solid #fff; }
@@ -120,14 +128,24 @@ footer { margin-top: 56px; padding: 24px 0; border-top: 1px solid var(--rule); f
   .pair, .results { grid-template-columns: minmax(0, 1fr); }
   .pair figcaption { min-height: 0; }
   .about { columns: 1; }
-  .steps::before { display: none; }
-  .steps li, .steps .half, .steps .flip, .steps .large { grid-template-columns: minmax(0, 1fr); padding-left: 0; margin-bottom: 64px; }
-  .steps li::before { width: 48px; height: 48px; }
-  .steps h3 { min-height: 48px; margin-top: 0; padding: 8px 0 0 64px; }
-  .steps li:last-child::after { display: none; }
+  .axis .ball { width: 64px; height: 64px; }
+  .axis { height: 84px; }
+  .path { --spot: 38px; --gutter: 54px; }
+  .path .ball { left: calc(var(--spot) / 2 - 16px); width: 32px; height: 32px; }
+  .steps li, .steps .half, .steps .flip, .steps .large { grid-template-columns: minmax(0, 1fr); margin-bottom: 64px; }
+  .steps li::before { font-size: 1.35rem; }
+  .steps h3 { margin-top: 1px; }
   .steps .flip .text { order: 0; }
   .steps .wide .text { display: block; }
   .steps .wide .found { margin-top: 14px; }
   .steps .big { justify-self: start; }
   header { padding: 40px 0 60px; }
+}
+
+/* Set by motion.js, and never when the visitor asks for reduced motion. */
+@media screen {
+  .motion .reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease-out, transform .8s cubic-bezier(.2, .8, .2, 1); }
+  .motion .reveal.in { opacity: 1; transform: none; }
+  .motion .bars dd { transform: scaleX(0); transform-origin: left; transition: transform 1s .25s cubic-bezier(.2, .8, .2, 1); }
+  .motion .bars.in dd { transform: none; }
 }
