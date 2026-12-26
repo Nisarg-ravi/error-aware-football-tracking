@@ -27,4 +27,4 @@ matplotlib==3.10.9
 pytest==9.2.0
 ruff==0.17.8
 
-# Added on Day 6 (verify the current version and API first): SoccerNet
+# SoccerNet clips are fetched in notebooks/colab_day6.ipynb with huggingface_hub (preinstalled on Colab).
