@@ -12,7 +12,7 @@ This one also measures **how wrong that number is**, where on the pitch, and why
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![YOLO](https://img.shields.io/badge/detector-YOLO11-00FFFF)
 ![OpenCV](https://img.shields.io/badge/OpenCV-homography-5C3EE8?logo=opencv&logoColor=white)
-![pytest](https://img.shields.io/badge/tests-120%20unit%20tests-0A9EDC?logo=pytest&logoColor=white)
+![pytest](https://img.shields.io/badge/tests-126%20unit%20tests-0A9EDC?logo=pytest&logoColor=white)
 ![ruff](https://img.shields.io/badge/lint-ruff-D7FF64)
 
 <img src="assets/demo.gif" width="900" alt="Match clip with a plus-minus band on every player's speed, next to the pitch seen from above"/>
@@ -59,6 +59,7 @@ video → detect → track → split teams → homography → speed → ± band 
 | 🎲 Error propagation | delta method, Monte Carlo, Metrica check | `src/uncertainty.py`, `src/metrica.py` |
 | 📊 Evaluation | SoccerNet comparison, tables, plots | `src/soccernet.py`, `src/eval.py`, `src/plots.py` |
 | 🎨 Bands and overlay | fitted ± band, coverage check, video | `src/bands.py`, `src/render.py` |
+| 🌐 Results page | interactive Plotly charts from the saved results | `app/build_page.py` |
 
 On the demo clip all 250 frames were calibrated, with a median line error of 2.5 px (0.35 m).
 The [build log](docs/BUILD_LOG.md) has the measurements, pictures and mistakes of each stage.
@@ -278,13 +279,16 @@ python -m src.render --source data/raw/clip.mp4 --speeds data/out/clip_speeds.cs
 The keypoints file belongs to this clip. For another video, click at least 4 (better 8+) named
 points in one frame and list them as `frame,name,u,v`. Names are in `pitch_keypoints()`.
 
+Results page (static, no server needed): `python -m app.build_page` writes it to `public/`. Open `public/index.html` in a
+browser to see it.
+
 You get `clip_detections.csv` (frame, box, confidence, class, foot point), `clip_tracks.csv` (the
 same plus `track_id`), `clip_teams.csv` (plus `team`),
 `clip_pitch.csv` (plus `pitch_x`, `pitch_y` in metres), `clip_homography.csv`, `clip_speeds.csv` (speeds in m/s),
 `clip_summary.csv` (one row per person), `clip_sprints.csv` and annotated videos, all in `data/out/`.
 
-The 120 unit tests cover known homographies, constant-speed tracks, synthetic noise with a known σ, and tracker IDs compared
-with ultralytics.
+The 126 unit tests cover known homographies, constant-speed tracks, synthetic noise with a known σ, and tracker IDs compared
+with ultralytics, and check that the results page shows the same numbers as this README.
 
 ---
 
@@ -297,7 +301,8 @@ notebooks/   📓 Colab runners
 calibration/ 📍 clicked keypoints of the demo clip, fitted speed band
 docs/        🛠️ build log, Days 1 to 5
 assets/      🖼️ README images
-app/         🌐 empty for now, reserved for an interactive results page
+app/         🌐 builds the results page from the saved results in app/results/
+public/      📈 the finished results page, served by Vercel (settings in vercel.json)
 data/        🙈 clips + outputs, gitignored
 ```
 
