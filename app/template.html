@@ -7,6 +7,7 @@
 <meta name="description" content="Player speeds from broadcast video, with a measured error on every number.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
 <link rel="stylesheet" href="style.css">
+<script defer src="motion.js"></script>
 <script defer src="plotly.min.js"></script>
 <script defer src="data.js"></script>
 <script defer src="page.js"></script>
@@ -14,13 +15,14 @@
 <body>
 <header>
   <div class="wrap">
-    <h1>He ran at 17&nbsp;km/h. <span>±&nbsp;3.</span></h1>
-    <p class="lead">Error-Aware Football Tracking measures how fast players run, using only ordinary match video. It then
-      puts an error on every speed, and checks that error against reference data.</p>
+    <h1>Error-Aware Football Tracking</h1>
+    <p class="lead">Measures how fast football players run, using only ordinary match video. Then it works out how wrong each
+      speed could be, and checks that against reference data.</p>
     <p><a href="https://github.com/Nisarg-ravi/error-aware-football-tracking">Code and full write-up on
       GitHub</a></p>
+    <p class="example">Example: player 15, four seconds into the clip, runs at <b>17 ± 3 km/h</b></p>
     <div class="axis" role="img" aria-label="Speed axis from 0 to 30 km/h. The value is 17, the band goes from 14 to 20.">
-      <div class="band"></div><div class="value"></div>
+      <div class="band"></div><div class="value"></div><canvas class="ball"></canvas>
       <span style="left:0">0</span><span style="left:33.33%">10</span><span style="left:66.67%">20</span>
       <span style="left:100%">30 km/h</span>
     </div>
@@ -43,6 +45,8 @@
 <div class="wrap">
   <h2>From video to results, step by step</h2>
   <p>Steps 1 to 5 were built on one 10-second Bundesliga clip. Steps 6 to 8 measure how good the speeds are.</p>
+  <div class="path">
+  <div class="done"></div>
   <ol class="steps">
     <li class="half">
       <div class="text">
@@ -127,6 +131,8 @@
       </div>
     </li>
   </ol>
+  <canvas class="ball" aria-hidden="true"></canvas>
+  </div>
 </div>
 </section>
 
